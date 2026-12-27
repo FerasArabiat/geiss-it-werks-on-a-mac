@@ -9,7 +9,7 @@ ShaderEffect {
     property variant src
     property vector2d res: Qt.vector2d(1280, 720)
     property vector2d center: Qt.vector2d(640, 360)
-    property vector2d rot: Qt.vector2d(1, 0)
+    property vector4d rot: Qt.vector4d(1, 0, 0, 0)
     property vector4d motion: Qt.vector4d(0, 0, 0, 5)
     property vector4d fade: Qt.vector4d(1, -1, 1, 0.5)
     property vector4d v0: Qt.vector4d(0, 0, 0, 0)

@@ -32,19 +32,25 @@ WebOSWindow {
     color: "black"
 
     // Filled in by Glasshouse: dim or bright, the option picked in the dashboard
-    // (a mode or 0 for all of them, 100 more for 60 frames a second, and 1000
-    // times the only shape of line to draw), and where to read the sound.
+    // or mixed on the mixer page, with the settings changed since (read() in
+    // geiss.js says how), and where to read the sound.
     property int level: __TVWEB_LEVEL__
-    property int picked: __TVWEB_CHOICE__
+    property string picked: "__TVWEB_CHOICE__"
     property string levelsUrl: "__TVWEB_AUDIO__"
+    // Where to ask for the option and its settings again, as they can be changed
+    // while it shows. A Glasshouse before 0.197 leaves this as it is here.
+    property string pickedUrl: "__TVWEB_CHOICE_URL__"
+    property bool asking: false
 
     // 60 fps, or half of that where the TV proves unable to keep it even.
-    property bool smooth: picked % 1000 >= 100
+    property bool smooth: false
     property bool halved: false
     property bool running: false
     property bool polling: false
     property real lastSwap: 0
     property real due: 0
+    property real tryAgain: 0
+    property int patience: 1
 
     function four(a, from) { return Qt.vector4d(a[from], a[from + 1], a[from + 2], a[from + 3]); }
 
@@ -55,10 +61,11 @@ WebOSWindow {
         Geiss.step(Date.now());
         var f = Geiss.frame, i;
         var res = Qt.vector2d(f.res[0], f.res[1]), center = Qt.vector2d(f.center[0], f.center[1]);
-        var rot = Qt.vector2d(f.rot[0], f.rot[1]), motion = four(f.motion, 0), fade = four(f.fade, 0);
+        var rot = four(f.rot, 0), motion = four(f.motion, 0), fade = four(f.fade, 0);
         var tint = Qt.vector4d(f.tint[0], f.tint[1], f.tint[2], 1);
         var lines = f.style === 2 || f.style === 4 ? 2 : 1;
         warp.move(res, center, rot, motion, fade, f);
+        warp.grid = four(f.grid, 0);
         for (i = 0; i < 2; i++) {
             var line = waves.itemAt(i);
             line.visible = i < lines;
@@ -81,14 +88,19 @@ WebOSWindow {
             racer.clock = f.clock;
             racer.reach = f.reach;
         }
-        var lit = f.solar[0] > 0 || f.shade[2] > 0;
-        sparks.visible = lit;
-        if (lit) {
-            sparks.res = res;
-            sparks.center = center;
-            sparks.tint = tint;
-            sparks.solar = four(f.solar, 0);
-            sparks.shade = Qt.vector4d(f.shade[0], f.shade[1], f.shade[2], 0);
+        var any = f.solar[0] > 0 || f.shade[2] > 0 || f.dots[0] > 0 || f.bar[3] > 0 || f.atoms[0] > 0;
+        small.visible = any;
+        if (any) {
+            small.res = res;
+            small.center = center;
+            small.tint = tint;
+            small.clock = f.clock;
+            small.solar = four(f.solar, 0);
+            small.shade = Qt.vector4d(f.shade[0], f.shade[1], f.shade[2], 0);
+            small.dots = four(f.dots, 0);
+            small.bar = four(f.bar, 0);
+            small.atoms = four(f.atoms, 0);
+            small.atomTint = Qt.vector4d(f.atomTint[0], f.atomTint[1], f.atomTint[2], 1);
         }
         trail.scheduleUpdate();
     }
@@ -100,22 +112,31 @@ WebOSWindow {
      * Where the TV cannot draw that fast, some frames stay up twice as long as the
      * rest, and the picture seems to hurry and hold back. A smaller trail texture,
      * and if need be a new picture on every second refresh, look better than that.
+     * That one is given up again after a minute, then two and so on, as the TV may
+     * have had something else to do.
      */
     function shown() {
         if (!smooth || !running) return;
         var now = Date.now(), took = lastSwap ? now - lastSwap : 0;
         lastSwap = now;
+        if (halved && now > tryAgain) {
+            halved = false;
+            Geiss.settle();
+        }
         var change = halved ? "" : Geiss.keepUp(took);
-        if (change === "halve") halved = true;
-        else if (change) {
-            scene.width = change === "larger" ? 1280 : 960;
-            scene.height = change === "larger" ? 720 : 540;
-            Geiss.resize(scene.width, scene.height);
+        if (change === "smaller") {
+            scene.width = 960;
+            scene.height = 540;
+            Geiss.resize(960, 540);
+        } else if (change === "halve") {
+            halved = true;
+            patience = Math.min(patience * 2, 16);
+            tryAgain = now + patience * 30000;
         }
         if (!halved) return step();
-        // Halved, a picture is begun every thirtieth of a second by the clock,
-        // however long the last one took.
-        due = Math.max(due + 1000 / 30, now + 1);
+        // Halved, a picture is begun every second refresh by the clock, however
+        // long the last one took.
+        due = Math.max(due + Geiss.pace.refresh * 2, now + 1);
         later.interval = Math.round(due - now);
         later.restart();
     }
@@ -136,6 +157,30 @@ WebOSWindow {
         x.send();
     }
 
+    function ask() {
+        if (asking) return;
+        asking = true;
+        var x = new XMLHttpRequest();
+        x.onreadystatechange = function () {
+            if (x.readyState !== XMLHttpRequest.DONE) return;
+            win.asking = false;
+            var d = null;
+            if (x.status === 200) { try { d = JSON.parse(x.responseText); } catch (e) { d = null; } }
+            if (d && d.ok && typeof d.choice === "string" && d.choice !== win.picked) win.change(d.choice);
+        };
+        x.open("GET", win.pickedUrl);
+        x.send();
+    }
+
+    function change(now) {
+        picked = now;
+        Geiss.change(Date.now(), picked);
+        if (smooth === Geiss.state.smooth) return;
+        smooth = Geiss.state.smooth;
+        halved = false;
+        lastSwap = 0;
+    }
+
     // One frame: the last one warped, then what is new on top. Drawn only into
     // the trail texture, in its pixels.
     Item {
@@ -148,6 +193,7 @@ WebOSWindow {
             anchors.fill: parent
             blending: false
             src: trail
+            property vector4d grid: Qt.vector4d(0, 0, 0, 0)
             fragmentShader: Shaders.warpFragment
         }
 
@@ -192,14 +238,19 @@ WebOSWindow {
         }
 
         ShaderEffect {
-            id: sparks
+            id: small
             anchors.fill: parent
             visible: false
             property vector2d res: Qt.vector2d(1280, 720)
             property vector2d center: Qt.vector2d(640, 360)
             property vector4d tint: Qt.vector4d(0, 0, 0, 1)
+            property real clock: 0
             property vector4d solar: Qt.vector4d(0, 0, 0, 0)
             property vector4d shade: Qt.vector4d(0, 0, 0, 0)
+            property vector4d dots: Qt.vector4d(0, 0, 0, 0)
+            property vector4d bar: Qt.vector4d(0, 0, 0, 0)
+            property vector4d atoms: Qt.vector4d(0, 0, 0, 0)
+            property vector4d atomTint: Qt.vector4d(0, 0, 0, 1)
             mesh: GridMesh { resolution: Qt.size(1, Shaders.SPRITES * 4 - 1) }
             vertexShader: Shaders.spriteVertex
             fragmentShader: Shaders.spriteFragment
@@ -233,8 +284,11 @@ WebOSWindow {
     Timer { interval: 200; running: win.smooth; repeat: true; onTriggered: if (Date.now() - win.lastSwap > 150) win.step() }
     Timer { id: listen; interval: Geiss.LISTEN_MS; running: true; repeat: true; onTriggered: win.poll() }
 
+    Timer { interval: 1000; running: win.pickedUrl.indexOf("http") === 0; repeat: true; onTriggered: win.ask() }
+
     Component.onCompleted: {
         Geiss.begin(Date.now(), picked);
+        smooth = Geiss.state.smooth;
         running = true;
     }
 }

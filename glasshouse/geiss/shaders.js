@@ -12,7 +12,7 @@
 
 // Everything that is not a full-screen pass is drawn by a strip of the mesh.
 var WAVE_SEGMENTS = 240;
-var SPRITES = 20;        // SOLAR sparks, then SHADE's four
+var SPRITES = 50;        // SOLAR's sparks, SHADE's 4, 20 DOTS, BAR's 3 and NUCLIDE's 7
 var SOLAR_MAX = 16;
 var CHASER_SEGMENTS = 19;
 
@@ -31,7 +31,7 @@ var WARP = PRECISION + [
     "uniform sampler2D src;",
     "uniform highp vec2 res;",       // the trail texture, in pixels
     "uniform highp vec2 center;",    // gXC/gYC
-    "uniform highp vec2 rot;",       // cos, sin of the turn per frame
+    "uniform highp vec4 rot;",       // cos, sin of the turn per frame, and how far everything drifts
     "uniform highp vec4 motion;",    // f1, f2, f3, mode: what each f is, the mode decides
     "uniform highp vec4 fade;",      // damping, weightsum, center dwindle, protective factor
     "uniform highp vec4 v0;",        // the vortex modes: five points, position and push
@@ -93,7 +93,7 @@ var WARP = PRECISION + [
     "}",
     "",
     "vec2 sourceAt(vec2 px) {",
-    "    vec2 off = px - center, turn = rot;",
+    "    vec2 off = px - center, turn = rot.xy;",
     "    float mode = motion.w, scale;",
     "    if (mode > 25.5 || (mode > 5.5 && mode < 6.5)) {",                 // 6 vortex thingy, 26 the smooth one
     "        vec2 t = vec2(0.0);",
@@ -130,7 +130,7 @@ var WARP = PRECISION + [
     // texture starts from black, weightsum -1.
     "vec3 warped(vec2 px) {",
     "    if (fade.y < -0.5) return vec3(0.0);",
-    "    vec2 from = mix(px, sourceAt(px), fade.x);",
+    "    vec2 from = mix(px, sourceAt(px), fade.x) + rot.zw;",
     "    if (fade.y < 0.5) return texture2D(src, vec2(mod(from.x, res.x), from.y) / res).rgb;",
     "    vec2 p = from - 0.5;",
     "    vec2 base = floor(p);",
@@ -148,10 +148,19 @@ var WARP = PRECISION + [
     ""
 ].join("\n");
 
+// GRID goes in with it: small lights all over the screen, 21 of the original's
+// pixels apart, that only ever brighten.
 var warpFragment = WARP + [
+    "uniform highp vec4 grid;",      // how far it has slid, and its color
     "varying highp vec2 qt_TexCoord0;",
     "void main() {",
-    "    gl_FragColor = vec4(warped(qt_TexCoord0 * res), 1.0);",
+    "    vec2 px = qt_TexCoord0 * res;",
+    "    vec3 c = warped(px);",
+    "    if (grid.y > 0.0) {",
+    "        vec2 cell = mod(px * 640.0 / res.x + vec2(grid.x, 0.0), 21.0) - 10.5;",
+    "        c = max(c, grid.yzw * (1.0 - smoothstep(0.7, 1.7, length(cell))));",
+    "    }",
+    "    gl_FragColor = vec4(c, 1.0);",
     "}"
 ].join("\n");
 
@@ -224,8 +233,9 @@ var waveFragment = WARP + [
 ].join("\n");
 
 /*
- * SOLAR's sparks and SHADE's wobbling glow, a square each: four rows of the
- * mesh, the first and last folded to a point so nothing joins two squares.
+ * Everything small, a square each: SOLAR's sparks, SHADE's wobbling glow, DOTS, the
+ * three colors of BAR and NUCLIDE's atoms. Four rows of the mesh to a square, the
+ * first and last folded to a point so nothing joins two squares.
  */
 var spriteVertex = [
     "uniform highp mat4 qt_Matrix;",
@@ -233,10 +243,17 @@ var spriteVertex = [
     "attribute highp vec2 qt_MultiTexCoord0;",
     "uniform highp vec2 res;",
     "uniform highp vec2 center;",
+    "uniform highp vec4 tint;",
+    "uniform highp float clock;",
     "uniform highp vec4 solar;",     // how many sparks, and this frame's three random numbers
     "uniform highp vec4 shade;",     // SHADE's place and brightness, 0 for off
-    "varying highp vec2 corner;",
-    "varying highp float light;",
+    "uniform highp vec4 dots;",      // on or off, how old the newest is, 1 for the scene's color, in BAR too, and
+                                     // how fast SOLAR's and SHADE's own colors change, 0 for the scene's
+    "uniform highp vec4 bar;",       // where each color is on its way, and how strong
+    "uniform highp vec4 atoms;",     // how many, the ring's turn, their size and the ring's
+    "uniform highp vec4 atomTint;",
+    "varying highp vec3 corner;",    // where in the square, and its kind: 0 a soft disc, 1 a cone, 2 all of it
+    "varying highp vec4 paint;",
     "highp float chance(highp float n) {",
     "    return fract(sin(n * 12.9898 + solar.y * 78.233 + solar.z * 37.719) * 43758.5453 * (0.5 + solar.w));",
     "}",
@@ -244,33 +261,83 @@ var spriteVertex = [
     "    highp float row = floor(qt_MultiTexCoord0.y * " + (SPRITES * 4 - 1) + ".0 + 0.5);",
     "    highp float id = floor(row / 4.0);",
     "    highp float part = row - id * 4.0;",
-    "    corner = vec2(part < 0.5 || part > 2.5 ? -1.0 : qt_MultiTexCoord0.x * 2.0 - 1.0, part < 1.5 ? -1.0 : 1.0);",
-    "    highp vec2 p;",
-    "    highp float size;",
+    "    corner = vec3(part < 0.5 || part > 2.5 ? -1.0 : qt_MultiTexCoord0.x * 2.0 - 1.0, part < 1.5 ? -1.0 : 1.0, 0.0);",
+    "    highp vec2 p = vec2(0.0);",
+    "    highp float size = 0.0;",
+    "    paint = vec4(0.0);",
+    "    highp float strong = max(tint.r, max(tint.g, tint.b));",
     "    if (id < " + SOLAR_MAX + ".0) {",
-    "        highp float angle = chance(id * 3.0 + 1.0) * 6.2831853;",
-    "        highp float r = sqrt(chance(id * 3.0 + 2.0));",
-    "        p = vec2(cos(angle), sin(angle)) * r * 35.0;",
-    "        light = (0.5 + 0.5 * chance(id * 3.0 + 3.0)) * (1.0 - r);",
-    "        size = id < solar.x ? 2.4 : 0.0;",
-    "    } else {",
-    "        p = shade.xy + (vec2(chance(id * 3.0 + 1.0), chance(id * 3.0 + 2.0)) - 0.5) * 6.0;",
-    "        light = shade.z;",
-    "        size = shade.z > 0.0 ? 2.6 : 0.0;",
+    "        if (id < solar.x) {",
+    "            highp float angle = chance(id * 3.0 + 1.0) * 6.2831853;",
+    "            highp float r = sqrt(chance(id * 3.0 + 2.0));",
+    "            p = vec2(cos(angle), sin(angle)) * r * 35.0;",
+    "            size = solar.x > " + SOLAR_MAX + ".5 ? 6.0 : 2.4;",       // mode 1's burst, or a spark
+    "            paint = vec4(tint.rgb, 0.6) * (0.5 + 0.5 * chance(id * 3.0 + 3.0)) * (1.0 - r);",
+    "            if (dots.w > 0.0) {",
+    // Any color but the grays, which would pile up to white.
+    "                highp vec3 own = vec3(chance(id * 3.0 + 60.0), chance(id * 3.0 + 61.0), chance(id * 3.0 + 62.0));",
+    "                own -= min(own.r, min(own.g, own.b)) * 0.8;",
+    "                paint = vec4(own * strong * (size > 3.0 ? 1.4 : 2.1), 0.6) * (1.0 - r);",
+    "            }",
+    "        }",
+    "    } else if (id < " + (SOLAR_MAX + 4) + ".0) {",
+    "        if (shade.z > 0.0) {",
+    "            p = shade.xy + (vec2(chance(id * 3.0 + 1.0), chance(id * 3.0 + 2.0)) - 0.5) * 6.0;",
+    "            size = 2.6;",
+    "            paint = vec4(tint.rgb, 0.6) * shade.z;",
+    // Each of the three goes on and off by itself, as in the original.
+    "            highp vec3 lit = step(0.0, sin(clock * dots.w * vec3(0.093, 0.121, 0.154)));",
+    "            if (dots.w > 0.0) paint = vec4(lit * strong * 1.2, 0.6 * max(lit.r, max(lit.g, lit.b))) * shade.z;",
+    "        }",
+    "    } else if (id < " + (SOLAR_MAX + 24) + ".0) {",
+    "        if (dots.x > 0.0) {",
+    // Each keeps the place and the color it had when it was new, but for a drift to the right.
+    "            highp float age = id - " + (SOLAR_MAX + 4) + ".0 + dots.y;",
+    "            highp float t = clock - 1.6 * age;",
+    "            p = vec2(64.0 * cos(t * 0.0613 + 33.0) + 55.0 * cos(t * 0.0708 + 15.0) + age,",
+    "                     52.0 * cos(t * 0.0704 + 12.0) + 51.0 * cos(t * 0.0503 + 21.0));",
+    "            size = 0.9;",
+    "            corner.z = 2.0;",
+    "            paint = vec4(0.27 + 0.25 * sin(t * vec3(0.0513, 0.0713, 0.0613) + vec3(27.0, 30.0, 33.0)), 1.0);",
+    "            if (dots.z > 0.0) paint.rgb = tint.rgb * (0.7 + 0.5 * sin(t * 0.0613));",
+    "        }",
+    "    } else if (id < " + (SOLAR_MAX + 27) + ".0) {",
+    "        if (bar.w > 0.0) {",
+    "            highp float n = id - " + (SOLAR_MAX + 24) + ".0;",
+    "            highp float f = (n < 0.5 ? bar.x : n < 1.5 ? bar.y : bar.z) * 0.34375;",
+    "            highp vec2 from = vec2(16.0 * cos(f * 0.1102 + 10.0) + 15.0 * cos(f * 0.1312 + 20.0),",
+    "                                   15.0 * cos(f * 0.1204 + 40.0) + 10.0 * cos(f * 0.1715 + 30.0));",
+    "            highp vec2 along = vec2(14.0 * cos(f * 0.1213 + 33.0) + 13.0 * cos(f * 0.1408 + 15.0),",
+    "                                    13.0 * cos(f * 0.1304 + 12.0) + 11.0 * cos(f * 0.1103 + 21.0)) - from;",
+    "            highp float len = max(length(along), 1.0);",
+    "            p = from + along * (corner.y * 0.5 + 0.5) + vec2(-along.y, along.x) / len * corner.x * 0.75;",
+    "            corner.z = 2.0;",
+    // As much light on a short bar as on a long one. Blue, green and red.
+    "            highp float light = min(0.3, 3.1 / len) * bar.w;",
+    "            paint = vec4(n > 1.5 ? 0.6 : 0.0, n > 0.5 && n < 1.5 ? 0.6 : 0.0, n < 0.5 ? 0.6 : 0.0, 0.5);",
+    "            if (dots.z > 0.0) paint.rgb = tint.rgb;",
+    "            paint *= light;",
+    "        }",
+    "    } else if (id - " + (SOLAR_MAX + 27) + ".0 < atoms.x) {",
+    "        highp float turn = (id - " + (SOLAR_MAX + 27) + ".0) / atoms.x * 6.2831853 + atoms.y;",
+    "        p = vec2(cos(turn), sin(turn)) * atoms.w;",
+    "        size = atoms.z;",
+    "        corner.z = 1.0;",
+    "        paint = vec4(atomTint.rgb * 0.7, 0.6);",
     "    }",
-    "    gl_Position = qt_Matrix * vec4(center + (p + corner * size) * res.x / 640.0, 0.0, 1.0);",
+    "    gl_Position = qt_Matrix * vec4(center + (p + corner.xy * size) * res.x / 640.0, 0.0, 1.0);",
     "}"
 ].join("\n");
 
 // Partly drawn over what is there, so that where many land on one spot it comes to
-// a bright version of the scene's color. The original's added up to a white glare.
+// a bright version of their color. The original's added up to a white glare.
 var spriteFragment = PRECISION + [
-    "uniform highp vec4 tint;",
-    "varying highp vec2 corner;",
-    "varying highp float light;",
+    "varying highp vec3 corner;",
+    "varying highp vec4 paint;",
     "void main() {",
-    "    float cover = light * (1.0 - smoothstep(0.6, 1.0, length(corner)));",
-    "    gl_FragColor = vec4(tint.rgb, 0.6) * cover;",
+    "    float far = length(corner.xy);",
+    "    float cover = corner.z > 1.5 ? 1.0 : corner.z > 0.5 ? max(0.0, 1.0 - far) : 1.0 - smoothstep(0.6, 1.0, far);",
+    "    gl_FragColor = paint * cover;",
     "}"
 ].join("\n");
 

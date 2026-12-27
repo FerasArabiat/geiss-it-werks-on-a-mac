@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Geiss mixer</title>
+<!-- The page mixer.py serves. The picture is Geiss's own preview.html, as in Glasshouse. -->
+<style>
+  :root { --back: #0b0c10; --raised: #16181f; --line: #2b2f3a; --text: #e8eaf0; --quiet: #9aa1b2; --pick: #3ddc97; --pick-back: #12352a; --bad: #ff9a8a; }
+  * { box-sizing: border-box; }
+  body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; background: var(--back); color: var(--text); font: 16px/1.45 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  .screen { position: sticky; top: 0; z-index: 2; background: var(--back); }
+  .picture { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
+  .again { position: absolute; right: 10px; bottom: 10px; background: rgba(0, 0, 0, .6); }
+  main { flex: 1; padding: 0 16px 28px; }
+  section { margin-top: 22px; border: 0; padding: 0; }
+  .title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; min-height: 28px; }
+  h2 { font-size: 17px; font-weight: 600; margin: 0; }
+  .note { color: var(--quiet); font-size: 14px; flex: 1; }
+  .choices { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  #modes { grid-auto-flow: row dense; }
+  .few { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+  button { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; cursor: pointer; text-align: left; }
+  button:hover { border-color: #4a5063; }
+  button:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+  .choices button { display: flex; align-items: center; gap: 9px; line-height: 1.25; }
+  .choices button::before { content: ""; flex: none; width: 16px; height: 16px; border: 1.5px solid #5a6176; border-radius: 4px; }
+  .one button::before { border-radius: 50%; }
+  button[aria-pressed="true"], button[aria-checked="true"] { background: var(--pick-back); border-color: var(--pick); }
+  .choices button[aria-pressed="true"]::before { border-color: var(--pick); background: var(--pick) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b0c10' stroke-width='2.6'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center / 14px; }
+  .choices button[aria-checked="true"]::before { border: 5px solid var(--pick); }
+  .own-picks { grid-column: 1 / -1; border: 1px solid var(--pick); border-radius: 10px; padding: 12px; }
+  .own-picks[hidden] { display: none; }
+  .own-picks h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+  .own-picks .choices { grid-template-columns: repeat(2, 1fr); }
+  .own-picks #spin, .own-picks #petals { grid-template-columns: repeat(3, 1fr); }
+  .own-picks .choices + h3 { margin-top: 14px; }
+  .pace { grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
+  .flairs { grid-template-columns: 1fr; margin-top: 8px; }
+  .colors { display: flex; flex-wrap: wrap; gap: 10px; }
+  .colors button, .own { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: var(--color); position: relative; }
+  .colors button[aria-pressed="true"] { background: var(--color); border-color: var(--back); box-shadow: 0 0 0 2px var(--pick); }
+  .colors button[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b0c10' stroke-width='2.4'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center / 22px no-repeat; }
+  .colors button:disabled { opacity: .3; cursor: default; }
+  .own { display: grid; place-items: center; cursor: pointer; background: conic-gradient(#f44, #fd4, #4d6, #4cf, #64f, #f4c, #f44); }
+  .own::after { content: "+"; font-size: 24px; line-height: 1; color: #0b0c10; font-weight: 600; }
+  .own input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .own:focus-within { outline: 2px solid var(--pick); outline-offset: 2px; }
+  .own.full { opacity: .3; cursor: default; }
+  .number { color: var(--quiet); font-variant-numeric: tabular-nums; }
+  svg.shape { flex: none; width: 34px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; margin-left: auto; }
+  .small { padding: 3px 10px; min-height: 28px; font-size: 14px; border-radius: 8px; }
+  .send { order: 1; position: sticky; bottom: 0; z-index: 2; background: var(--back); border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .mix { font-size: 14px; color: var(--quiet); margin: 0 0 10px; }
+  .mix b { color: var(--text); font-weight: 600; }
+  #set { width: 100%; text-align: center; background: var(--pick); border-color: var(--pick); color: #06130d; font-weight: 600; }
+  #set:disabled { opacity: .55; cursor: default; }
+  #status { margin: 10px 0 0; font-size: 14px; color: var(--quiet); }
+  #status.bad { color: var(--bad); }
+  #status.good { color: var(--pick); }
+  @media (min-width: 900px) {
+    /* The picture and the button stay, and the choices scroll beside them. */
+    body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr); grid-template-rows: auto 1fr; height: 100vh; }
+    .screen { padding: 20px 0 0 20px; }
+    .picture { border-radius: 12px; }
+    .send { order: 0; position: static; grid-column: 1; grid-row: 2; border: 0; padding: 16px 0 20px 20px; }
+    .own-picks .choices { grid-template-columns: repeat(4, 1fr); }
+    main { grid-column: 2; grid-row: 1 / span 2; overflow-y: auto; padding: 0 20px 28px 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="screen"><div class="picture">
+  <iframe src="/geiss/preview.html" title="Preview of the mix" tabindex="-1"></iframe>
+  <button class="again small" type="button">Show another look</button>
+</div></div>
+<div class="send">
+  <p class="mix" id="mix"></p>
+  <button id="set" type="button">Put it on the TV</button>
+  <p id="status" role="status"></p>
+</div>
+<main>
+  <section aria-labelledby="t-lights"><div class="title"><h2 id="t-lights">Lights</h2><span class="note">Always on. The rest come and go with the modes.</span></div>
+    <div class="choices few" id="lights"></div></section>
+  <section aria-labelledby="t-colors"><div class="title"><h2 id="t-colors">Colors</h2><span class="note"></span><button class="small clear" type="button" data-clears="colors">All</button></div>
+    <div class="colors" id="colors"></div>
+    <div class="choices pace one" id="pace" role="radiogroup" aria-label="How fast the colors change"></div>
+    <div class="choices flairs" id="flairs"></div></section>
+  <section aria-labelledby="t-lines"><div class="title"><h2 id="t-lines">Line</h2><span class="note"></span><button class="small clear" type="button" data-clears="lines">All</button></div>
+    <div class="choices" id="lines"></div></section>
+  <section aria-labelledby="t-speed"><div class="title"><h2 id="t-speed">Speed</h2><span class="note">60 is smoother, but uses more CPU.</span></div>
+    <div class="choices few one" id="speed" role="radiogroup" aria-labelledby="t-speed"></div></section>
+  <section aria-labelledby="t-modes"><div class="title"><h2 id="t-modes">Modes</h2><span class="note"></span><button class="small clear" type="button" data-clears="modes">All</button></div>
+    <div class="choices" id="modes"></div></section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LINES = [
+  ["One across", "M2 10q4-9 8 0t8 0 8 0 6 0"], ["Two across", "M2 5q4-5 8 0t8 0 8 0 6 0M2 15q4-5 8 0t8 0 8 0 6 0"],
+  ["One down", "M17 1q8 3 0 6t0 6 0 6"], ["Two diagonal", "M4 1q8 2 8 9t8 9M16 1q8 2 8 9t8 9"],
+  ["Ring", "M25 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0"], ["Tangle", "M9 13c-4-12 18-16 14-3s-20 4-10-3 18 6 8 9-10-1-12-3"]];
+const LIGHTS = [["sparks", "Sparks"], ["glow", "Glow"], ["grid", "Grid"]];
+// What some modes have a choice of, which opens under them once they are ticked: the
+// name in a mix, the title, the choices, and how the line above the button says it.
+const RIPPLES = 8;
+const OWN = {
+  1: [["zoom", "Zoom", ["Any", "Gentle", "Medium", "Strong"], (word) => word + " zoom"]],
+  [RIPPLES]: [["size", "Ring size", ["Any", "Wide", "Medium", "Tight"], (word) => word + " rings"],
+              ["spin", "Spin", ["Any", "Still", "Slow left", "Slow right", "Fast left", "Fast right"], (word) => word]],
+  9: [["spread", "Spread", ["Any", "Tight", "Medium", "Wide"], (word) => word + " spread"]],
+  15: [["petals", "Petals", ["Any", null, "2", "3", "4", "5", "6"], (word) => word + " petals"]],
+};
+const COLORS = { f11: "red", f70: "orange", fc0: "yellow", af0: "lime", "0e4": "green", "0eb": "turquoise", "0cf": "sky blue", "26f": "blue", "73f": "violet", d3f: "purple", f3a: "pink", fff: "white" };
+const MOST_COLORS = 4;
+let names = {}, mix = null, busy = false;
+
+// The same as write_value() in mixer.py: what geiss.js's read() takes.
+function value() {
+  const all = (list, most) => (list.length === most ? [] : list);
+  const lights = (mix.sparks ? 1 : 0) + (mix.glow ? 2 : 0) + (mix.grid ? 4 : 0), lines = all(mix.lines, 6), modes = all(mix.modes, 26);
+  const rings = modes.includes(RIPPLES) && (mix.size || mix.spin) ? mix.size + "." + mix.spin : "";
+  const own = Object.entries(OWN).filter(([mode]) => +mode !== RIPPLES && modes.includes(+mode)).flatMap(([, picks]) => picks);
+  const behind = (mix.rgb ? "&rgb=1" : "") + (mix.pace ? "&colorspeed=" + mix.pace : "") + own.filter(([key]) => mix[key]).map(([key]) => "&" + key + "=" + mix[key]).join("");
+  return [[lights * 10000 + (mix.smooth ? 100 : 0), ...modes].join("."), lines.join("."), rings, mix.colors.join(".")].join("-").replace(/-+$/, "") + behind;
+}
+const listed = (words) => (words.length < 3 ? words.join(" and ") : words.slice(0, -1).join(", ") + " and " + words[words.length - 1]);
+
+function add(into, words, press) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.append(...words);
+  button.onclick = () => { press(); show(true); };
+  $(into).append(button);
+  return button;
+}
+function toggle(list, n) { const at = list.indexOf(n); if (at < 0) list.push(n); else list.splice(at, 1); list.sort((a, b) => a - b); }
+
+function build(modes) {
+  for (const [pace, name] of [[1, "Change slowly"], [0, "As the original"], [2, "Change fast"]]) {
+    const button = add("pace", [name], () => { mix.pace = pace; });
+    button.setAttribute("role", "radio");
+    button.dataset.pick = "pace";
+    button.dataset.at = pace;
+  }
+  add("flairs", ["Sparks, glow, bar and dots in red, green and blue"], () => { mix.rgb = !mix.rgb; }).dataset.light = "rgb";
+  for (const [key, name] of LIGHTS) add("lights", [name], () => { mix[key] = !mix[key]; }).dataset.light = key;
+  LINES.forEach(([name, path], i) => {
+    const button = add("lines", [name], () => toggle(mix.lines, i + 1));
+    button.insertAdjacentHTML("beforeend", `<svg class="shape" viewBox="0 0 34 20" aria-hidden="true"><path d="${path}"/></svg>`);
+    button.dataset.line = i + 1;
+  });
+  for (const mode of modes) {
+    names[mode.id] = mode.name;
+    const number = document.createElement("span");
+    number.className = "number";
+    number.textContent = mode.id;
+    add("modes", [number, mode.name], () => toggle(mix.modes, mode.id)).dataset.mode = mode.id;
+    if (OWN[mode.id]) buildOwn(mode.id);
+  }
+  for (const [smooth, name] of [[true, "60 fps, smooth"], [false, "30 fps, as the original"]]) {
+    const button = add("speed", [name], () => { mix.smooth = smooth; });
+    button.setAttribute("role", "radio");
+    button.dataset.smooth = smooth;
+  }
+  for (const button of document.querySelectorAll(".clear")) button.onclick = () => { mix[button.dataset.clears] = []; show(true); };
+  const own = document.createElement("label");
+  own.className = "own";
+  own.title = "A color of your own";
+  own.innerHTML = '<input type="color" value="#ff8800" aria-label="Add a color of your own">';
+  // To the sixteen steps of each part that a mix can hold.
+  own.firstChild.onchange = (e) => {
+    const color = [1, 3, 5].map((i) => Math.round(parseInt(e.target.value.slice(i, i + 2), 16) / 17).toString(16)).join("");
+    if (color !== "000" && !mix.colors.includes(color) && mix.colors.length < MOST_COLORS) mix.colors.push(color);
+    show(true);
+  };
+  $("colors").append(own);
+}
+
+// The twelve, and any of one's own that are picked.
+function showColors() {
+  const own = $("colors").lastChild, full = mix.colors.length >= MOST_COLORS;
+  for (const color of [...Object.keys(COLORS), ...mix.colors]) {
+    if ($("colors").querySelector(`[data-color="${color}"]`)) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.color = color;
+    button.style.setProperty("--color", "#" + color);
+    button.title = COLORS[color] || "#" + color;
+    button.setAttribute("aria-label", button.title);
+    button.onclick = () => { const at = mix.colors.indexOf(color); if (at < 0) mix.colors.push(color); else mix.colors.splice(at, 1); show(true); };
+    own.before(button);
+  }
+  for (const b of $("colors").querySelectorAll("button")) {
+    const picked = mix.colors.includes(b.dataset.color);
+    b.setAttribute("aria-pressed", picked);
+    b.disabled = full && !picked;
+    b.hidden = !picked && !COLORS[b.dataset.color];
+  }
+  own.classList.toggle("full", full);
+  own.firstChild.disabled = full;
+  $("t-colors").nextElementSibling.textContent = !mix.colors.length ? "Drifting through all of them." : mix.colors.length === 1 ? "Everything in this one. Pick more to drift between them."
+    : "Drifting between these" + (full ? ". Four is the most." : ".");
+}
+
+function buildOwn(mode) {
+  const box = document.createElement("div");
+  box.className = "own-picks";
+  box.dataset.of = mode;
+  $("modes").append(box);
+  for (const [key, title, words] of OWN[mode]) {
+    box.insertAdjacentHTML("beforeend", `<h3 id="t-${key}">${title}</h3><div class="choices one" id="${key}" role="radiogroup" aria-labelledby="t-${key}"></div>`);
+    words.forEach((word, i) => {
+      if (word === null) return;
+      const button = add(key, [word], () => { mix[key] = i; });
+      button.setAttribute("role", "radio");
+      button.dataset.pick = key;
+      button.dataset.at = i;
+    });
+  }
+}
+
+function show(changed) {
+  for (const b of document.querySelectorAll("[data-light]")) b.setAttribute("aria-pressed", mix[b.dataset.light]);
+  for (const b of document.querySelectorAll("[data-line]")) b.setAttribute("aria-pressed", mix.lines.includes(+b.dataset.line));
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", mix.modes.includes(+b.dataset.mode));
+  for (const b of document.querySelectorAll("[data-smooth]")) b.setAttribute("aria-checked", String(mix.smooth) === b.dataset.smooth);
+  for (const b of document.querySelectorAll("[data-pick]")) b.setAttribute("aria-checked", mix[b.dataset.pick] === +b.dataset.at);
+  for (const box of document.querySelectorAll(".own-picks")) box.hidden = !mix.modes.includes(+box.dataset.of) || mix.modes.length === 26;
+  const [lineNote, modeNote] = [$("t-lines"), $("t-modes")].map((h) => h.nextElementSibling);
+  lineNote.textContent = !mix.lines.length ? "All six, changing with the modes." : mix.lines.length > 1 ? "Only these, changing with the modes." : "Always this one.";
+  modeNote.textContent = !mix.modes.length ? "All 26, changing on the beat." : mix.modes.length > 1 ? "Only these, changing on the beat." : "Always this one.";
+  for (const b of document.querySelectorAll(".clear")) b.style.visibility = mix[b.dataset.clears].length ? "" : "hidden";
+  showColors();
+  const own = (m) => (OWN[m] || []).filter(([key]) => mix[key]).map(([key, , words, say]) => say(words[mix[key]].toLowerCase())).join(", ");
+  const modes = mix.modes.map((m) => names[m] + (own(m) ? " (" + own(m) + ")" : "")), lights = LIGHTS.filter(([key]) => mix[key]).map(([, name]) => name.toLowerCase());
+  const mode = document.createElement("b");
+  mode.textContent = !modes.length || modes.length === 26 ? "All modes" : modes.length > 4 ? modes.length + " modes" : listed(modes);
+  $("mix").replaceChildren(mode, " · " + [
+    !mix.lines.length || mix.lines.length === 6 ? "any line" : "line: " + listed(mix.lines.map((n) => LINES[n - 1][0].toLowerCase())),
+    lights.length ? listed(lights) + " always on" : "lights now and then",
+    mix.colors.length ? "in " + listed([...new Set(mix.colors.map((c) => COLORS[c] || "a color of your own"))]) : "all colors", ...(mix.pace ? [mix.pace === 1 ? "changing slowly" : "changing fast"] : []), ...(mix.rgb ? ["RGB flairs"] : []), mix.smooth ? "60 fps" : "30 fps"].join(" · "));
+  preview();
+  if (changed && !busy) say("");
+}
+function preview() { if (mix) document.querySelector("iframe").contentWindow.postMessage({ choice: value() }, "*"); }
+window.addEventListener("message", (e) => { if (e.data === "ready") preview(); });
+function say(words, kind) { $("status").textContent = words; $("status").className = kind || ""; }
+
+$("set").onclick = async () => {
+  busy = true;
+  $("set").disabled = true;
+  say("Setting it on the TV. This takes about ten seconds.");
+  try {
+    const answer = await fetch("/mix", { method: "POST", headers: { "Content-Type": "application/json", "X-Geiss-Mixer": "1" }, body: JSON.stringify(mix) });
+    const done = await answer.json();
+    if (!answer.ok) throw new Error(done.error);
+    if (done.live) say("Done. Geiss changes on the TV within a few seconds.", "good");
+    else say((done.closed ? "Done. Geiss closed to change over. " : "Done. ") + "Leave the remote alone and the TV starts it by itself in about two minutes. Don't use Start there: it can get the TV stuck.", "good");
+  } catch (e) {
+    say(e instanceof TypeError ? "The mixer isn't running on the computer any more." : e.message, "bad");
+  }
+  busy = false;
+  $("set").disabled = false;
+};
+document.querySelector(".again").onclick = () => { document.querySelector("iframe").contentWindow.location.reload(); };
+
+fetch("/mix").then((r) => r.json()).then((now) => {
+  mix = now.mix;
+  build(now.modes);
+  show();
+  if (now.trouble) say(now.trouble, "bad");
+  else say(now.tv.saver !== "user-geiss" ? "The TV is set to another screen saver. This picks Geiss instead." : !now.tv.showing ? "" : now.tv.settings && now.tv.choice === "mix" ? "Geiss is showing on the TV. It changes there without closing." : "Geiss is showing on the TV. It closes for a moment when you change it.");
+}).catch(() => say("The mixer isn't running on the computer any more.", "bad"));
+</script>
+</body>
+</html>
