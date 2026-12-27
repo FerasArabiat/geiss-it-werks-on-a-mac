@@ -21,10 +21,13 @@
 <body>
 <canvas id="screen" width="1920" height="1080"></canvas>
 <form onsubmit="return false">
-  <label>Mode <select id="mode">
-    <option value="0">All</option><option value="5">SUPER-perspective</option><option value="8">Ripples</option>
-    <option value="9">Crazy feedback</option><option value="4">Sphere</option><option value="13">Black hole</option>
-    <option value="26">Smooth vortex</option></select></label>
+  <label>Mode <select id="mode"><option value="0">All</option></select></label>
+  <label>Line <select id="line">
+    <option value="0">All shapes</option><option value="1000">One line across</option><option value="2000">Two lines across</option>
+    <option value="3000">One line down</option><option value="4000">Two diagonal lines</option><option value="5000">Ring</option>
+    <option value="6000">Turning tangle</option></select></label>
+  <label>Lights <select id="lights"><option value="0">Now and then</option><option value="10000">Sparks always</option>
+    <option value="20000">Glow always</option><option value="30000">Both always</option></select></label>
   <label>Speed <select id="fps"><option value="0">30 fps</option><option value="100">60 fps, smooth</option></select></label>
   <button id="next" type="button">Next mode</button>
   <label>Sound <select id="sound"><option value="music">Made-up music</option><option value="silence">Silence (it makes up its own)</option></select></label>
@@ -150,9 +153,15 @@ function one(show) {
 var paused = false;
 function run(n) { paused = true; for (var i = 0; i < n; i++) { now += state.smooth ? 1000 / 60 : 1000 / FPS; one(i === n - 1); } }
 
+[
+  "Zoom and spin", "Fast zoom and spin", "Terra-landing", "Sphere", "SUPER-perspective", "Vortex thingy",
+  "Fuzzy", "Ripples", "Crazy feedback", "Stretch", "Double twist", "Sideways splitter", "Black hole",
+  "Split-world warp", "Petals", "Crystal ball", "Horizontal tunnel", "Vertical tunnel", "Vortex",
+  "Terra II", "Diced cube", "Phonic rings", "Badass phonic rings", "Fast swirl", "1/r zoom", "Smooth vortex"
+].forEach(function (name, i) { document.getElementById("mode").add(new Option(i + 1 + " " + name, i + 1)); });
 begin(now, 0);
-function pick() { begin(now, +document.getElementById("mode").value + +document.getElementById("fps").value); }
-document.getElementById("mode").onchange = document.getElementById("fps").onchange = pick;
+function pick() { begin(now, ["mode", "line", "lights", "fps"].reduce(function (sum, id) { return sum + +document.getElementById(id).value; }, 0)); }
+["mode", "line", "lights", "fps"].forEach(function (id) { document.getElementById(id).onchange = pick; });
 document.getElementById("next").onclick = function () { enter(pickMode(), now); };
 setInterval(function () { if (!paused && !state.smooth) { now = Date.now(); one(true); } }, 33);
 (function drawn() { if (!paused && state.smooth) { now = Date.now(); one(true); } requestAnimationFrame(drawn); })();

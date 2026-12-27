@@ -28,8 +28,8 @@ ShaderEffect {
         rot = turn;
         motion = how;
         fade = dim;
-        // Only the vortex reads these.
-        if (f.motion[3] < 26) return;
+        // Only the vortex modes read these, and the double twist the first.
+        if (f.motion[3] !== 6 && f.motion[3] !== 11 && f.motion[3] !== 26) return;
         v0 = point(f.vortex[0]);
         v1 = point(f.vortex[1]);
         v2 = point(f.vortex[2]);

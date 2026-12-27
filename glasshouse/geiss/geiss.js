@@ -14,24 +14,50 @@
 
 var FPS = 30;                    // the original's speed, which everything here is counted in
 var SMOOTH = 100;                // added to the picked option's number for the 60 fps ones
-var MODES = [4, 5, 8, 9, 13, 26];
-var STARS = { 4: 3, 5: 5, 8: 5, 9: 5, 13: 3, 26: 3 };   // how often each is picked
+var SHAPE = 1000;                // and this many times 1-6 for the ones that keep to one shape of line
+var LIGHTS = 10000;              // and this many times 1, 2 or 3 to always have the sparks, the glow or both
+var SPARKS = 15;                 // at most, a frame: more only pile up into one bright spot
 var MODE_MS = 550 / 30 * 1000;   // the original's 550 frames between switches
 var QUIET_MS = 3000;             // this long without sound, and it makes up its own
 var LISTEN_MS = 132;             // between readings of the sound: each costs the TV more than a frame's numbers
 var LISTEN_QUIET_MS = 500;       // and while it makes up its own, only to notice that the TV plays again
 var TEX_W = 1280, TEX_H = 720;   // the trail texture, unless resize() made it smaller
 
-// Per mode: Diminish_Center, SOLAR's density, and the odds (of 1000) of each effect.
-var CENTER_DWINDLE = { 4: 0.98, 5: 0.99, 8: 0.96, 9: 0.985, 13: 0.98, 26: 1 };
-var SOLAR_DENSITY = { 4: 34, 5: 60, 8: 60, 9: 50, 13: 34, 26: 60 };
-var ODDS = {
-    4:  { chasers: 450, solar: 100, shade: 150 },
-    5:  { chasers: 50,  solar: 500, shade: 650 },
-    8:  { chasers: 100, solar: 150, shade: 150 },
-    9:  { chasers: 400, solar: 200, shade: 350 },
-    13: { chasers: 450, solar: 0,   shade: 150 },
-    26: { chasers: 350, solar: 0,   shade: 150 }
+/*
+ * The modes. stars: how often each is picked, as the original rated them.
+ * dwindle: Diminish_Center. sparks: how dense SOLAR is. dim: how bright the colors
+ * are, where not in full: 20 to 23 spread everything over the whole screen, so they
+ * have fewer sparks than in the original too. chasers, solar, shade:
+ * the odds, of 1000, that a visit has that effect. most: how many it can have.
+ * without: the waveform styles the original kept out of it.
+ */
+var MODES = {
+    1: { stars: 3, dwindle: 1, sparks: 800, chasers: 170, solar: 680, shade: 550, most: 2 },                          // zoom and spin
+    2: { stars: 3, dwindle: 1, sparks: 35, chasers: 700, solar: 750, shade: 150, most: 3 },                           // fast zoom and spin
+    3: { stars: 3, dwindle: 0.99, sparks: 60, chasers: 50, solar: 500, shade: 450, most: 2 },                         // terra-landing
+    4: { stars: 3, dwindle: 0.98, sparks: 34, chasers: 450, solar: 100, shade: 150, most: 2 },                        // sphere
+    5: { stars: 5, dwindle: 0.99, sparks: 60, chasers: 50, solar: 500, shade: 650, most: 2 },                         // SUPER-perspective
+    6: { stars: 5, dwindle: 1, sparks: 60, chasers: 350, solar: 0, shade: 150, most: 2, without: [5] },               // vortex thingy
+    7: { stars: 5, dwindle: 0.985, sparks: 65, chasers: 0, solar: 300, shade: 500, most: 2 },                         // fuzzy
+    8: { stars: 5, dwindle: 0.96, sparks: 60, chasers: 100, solar: 150, shade: 150, most: 2, without: [6] },          // ripples
+    9: { stars: 5, dwindle: 0.985, sparks: 50, chasers: 400, solar: 200, shade: 350, most: 2 },                       // crazy-ass feedback
+    10: { stars: 3, dwindle: 1, sparks: 0, chasers: 100, solar: 0, shade: 150, most: 2 },                             // stretch
+    11: { stars: 3, dwindle: 1, sparks: 750, chasers: 310, solar: 550, shade: 300, most: 3 },                         // double twist
+    12: { stars: 1, dwindle: 0.915, sparks: 500, chasers: 310, solar: 0, shade: 150, most: 2, without: [4, 6] },      // sideways splitter
+    13: { stars: 3, dwindle: 0.98, sparks: 34, chasers: 450, solar: 0, shade: 150, most: 2 },                         // black hole
+    14: { stars: 3, dwindle: 0.98, sparks: 34, chasers: 450, solar: 0, shade: 150, most: 2, without: [3, 4] },        // split-world warp
+    15: { stars: 2, dwindle: 1, sparks: 60, chasers: 0, solar: 0, shade: 150, most: 1 },                              // petals
+    16: { stars: 3, dwindle: 0.98, sparks: 34, chasers: 450, solar: 100, shade: 150, most: 2 },                       // crystal ball
+    17: { stars: 4, dwindle: 1, sparks: 600, chasers: 100, solar: 150, shade: 200, most: 3 },                         // horizontal tunnel
+    18: { stars: 3, dwindle: 1, sparks: 600, chasers: 100, solar: 150, shade: 200, most: 3 },                         // vertical tunnel
+    19: { stars: 3, dwindle: 1, sparks: 600, chasers: 100, solar: 150, shade: 200, most: 3 },                         // vortex
+    20: { stars: 3, dim: 0.7, dwindle: 0.98, sparks: 100, chasers: 100, solar: 150, shade: 200, most: 3 },                      // terra II
+    21: { stars: 3, dim: 0.7, dwindle: 0.98, sparks: 100, chasers: 100, solar: 150, shade: 200, most: 3 },                      // diced cube
+    22: { stars: 3, dim: 0.7, dwindle: 0.98, sparks: 100, chasers: 100, solar: 150, shade: 200, most: 3 },                      // phonic rings
+    23: { stars: 3, dim: 0.7, dwindle: 0.98, sparks: 100, chasers: 100, solar: 150, shade: 200, most: 3, without: [6] },        // badass phonic rings
+    24: { stars: 3, dwindle: 1, sparks: 600, chasers: 100, solar: 150, shade: 200, most: 3, without: [6] },           // fast swirl
+    25: { stars: 3, dwindle: 1, sparks: 600, chasers: 100, solar: 150, shade: 200, most: 3 },                         // 1/r zoom
+    26: { stars: 3, dwindle: 1, sparks: 60, chasers: 350, solar: 0, shade: 150, most: 2, without: [5] }               // smooth vortex, the Mac app's own
 };
 
 // Each band's share of the waveform: music is mostly bass.
@@ -55,6 +81,8 @@ var frame = {
 var state = { mode: 5, smooth: false, madeUp: false, switches: 0, silent: true, locked: false, bpm: 0, beats: 0 };
 
 var only = 0;                    // one mode picked in the dashboard, or 0 for all
+var shape = 0;                   // one shape of line, a waveform style, or 0 for all
+var lights = 0;                  // which of SOLAR (1) and SHADE (2) are always on
 /*
  * How much of one of the original's frames each step is: 1 at 30 fps, about a
  * half at 60. Taken from the time between steps, so that a TV which draws 50, or
@@ -95,9 +123,35 @@ function mod(a, n) { return a - n * Math.floor(a / n); }
 
 // The motion is rolled afresh on each visit, so no two look the same.
 function rollMotion(mode) {
-    var m = { f1: 0, f2: 0, f3: 0, turn: 0, damping: 0.5, points: [] };
+    // Most move half of the way; the others all of it.
+    var m = { f1: 0, f2: 0, f3: 0, turn: 0, turn2: 0, damping: mode === 3 || mode === 6 || mode > 16 ? 1 : 0.5, points: [] };
     var i, angle, strength, type;
-    if (mode === 5) {
+    if (mode === 1) {
+        m.f1 = 0.985 - 0.12 * Math.pow(u(), 2);
+        m.turn = 0.01 + 0.01 * u();
+    } else if (mode === 2) {
+        m.f1 = 1 + 0.02 * u();
+        m.turn = 0.02 + 0.07 * u();
+    } else if (mode === 3) {
+        m.turn = 0.01 + 0.015 * u();
+    } else if (mode === 7) {
+        m.turn = 0.01 + 0.01 * u();
+        m.f1 = 0.92 + 0.01 * u();
+        m.f2 = 0.0006 + 0.0005 * u();
+    } else if (mode === 11) {
+        // Two turns and two scales, on alternate pixels.
+        m.f1 = m.f2 = 1.008 + 0.008 * u();
+        m.turn = 0.12 + 0.06 * u();
+        m.turn2 = m.turn * 0.1;
+        m.turn *= -0.6;
+        m.f1 *= 0.99;
+        m.f2 *= 1.01;
+    } else if (mode === 15) {
+        m.turn = 0.04 * u() + 0.045 * u();
+        m.f1 = 2 + Math.floor(Math.random() * 5);       // petals
+        m.f2 = 0.92 + 0.06 * u();
+        m.f3 = 0.05 + 0.05 * u();
+    } else if (mode === 5) {
         m.turn = 0.01 + 0.03 * u();
         m.f1 = 0.05 + 0.05 * u() + 0.07 * u();
         m.f2 = 0.99 - 0.01 * u() - 0.02 * u();
@@ -112,9 +166,8 @@ function rollMotion(mode) {
     } else if (mode === 13) {
         m.turn = 0.007 + 0.02 * u();
         m.f1 = 0.92 + 0.16 * u();
-    } else if (mode === 26) {
-        m.f1 = 0.5;
-        m.damping = 1;
+    } else if (mode === 6 || mode === 26) {
+        m.f1 = mode === 6 ? 1 : 0.5;
         for (i = 0; i < 5; i++) {
             type = Math.floor(Math.random() * 3);       // 0 pushes, 1 and 2 swirl
             angle = Math.random() * 6.28;
@@ -125,39 +178,46 @@ function rollMotion(mode) {
     } else {
         m.turn = 0.007 + 0.02 * u();
     }
-    if (Math.random() < 0.5) m.turn = -m.turn;
+    if (Math.random() < 0.5) {
+        m.turn = -m.turn;
+        m.turn2 = -m.turn2;
+    }
     m.turn *= 0.6;
+    m.turn2 *= 0.6;
+    if (mode === 24) m.turn = 0.05;
     return m;
 }
 
 function pickMode() {
-    var total = 0, i, left;
+    var total = 0, mode, left;
     if (only) return only;
-    for (i = 0; i < MODES.length; i++) if (MODES[i] !== state.mode) total += STARS[MODES[i]];
+    for (mode in MODES) if (+mode !== state.mode) total += MODES[mode].stars;
     left = Math.random() * total;
-    for (i = 0; i < MODES.length; i++) {
-        if (MODES[i] === state.mode) continue;
-        left -= STARS[MODES[i]];
-        if (left < 0) return MODES[i];
+    for (mode in MODES) {
+        if (+mode === state.mode) continue;
+        left -= MODES[mode].stars;
+        if (left < 0) return +mode;
     }
     return 5;
 }
 
-// Styles 1-6, 6 a little rarer; the original kept it out of ripples.
+// Styles 1-6, 6 a little rarer, but for those the original kept out of the mode.
+// One picked in the dashboard goes with every mode, as with the original's W key.
 function pickStyle(mode) {
-    var style;
-    do { style = Math.floor(Math.floor(Math.random() * 17) / 3) + 1; } while ((mode === 8 && style === 6) || (mode === 26 && style === 5));
+    var style, without = MODES[mode].without || [];
+    if (shape) return shape;
+    do { style = Math.floor(Math.floor(Math.random() * 17) / 3) + 1; } while (without.indexOf(style) >= 0);
     return style;
 }
 
 function rollEffects(mode) {
-    var odds = ODDS[mode], ease = state.silent ? 1 : 0.7, names = ["chasers", "solar", "shade"], on = [], i;
+    var odds = MODES[mode], ease = state.silent ? 1 : 0.7, names = ["chasers", "solar", "shade"], on = [], i;
     for (i = 0; i < names.length; i++) if (chance(odds[names[i]] * ease)) on.push(names[i]);
     // In silence there is always one of the first two, or the screen would hold only a line.
     if (state.silent && on.indexOf("chasers") < 0 && on.indexOf("solar") < 0) on.unshift(odds.solar >= odds.chasers ? "solar" : "chasers");
-    if (on.length > 2) on.pop();
-    effects.solar = on.indexOf("solar") >= 0;
-    effects.shade = on.indexOf("shade") >= 0;
+    while (on.length > odds.most) on.pop();
+    effects.solar = on.indexOf("solar") >= 0 || lights % 2 === 1;
+    effects.shade = on.indexOf("shade") >= 0 || lights > 1;
     effects.chasers = on.indexOf("chasers") >= 0 ? 1 + Math.floor(Math.random() * 2) : 0;
 }
 
@@ -206,10 +266,10 @@ var HATS = ["..x...x...x...x.", "x.x.x.x.x.x.x.x.", "x.xxx.x.x.xxx.x."];
 var BASSES = ["x..x..x.x..x..x.", "x.x...x...x.x...", "..x...x...x...x."];
 var TUNES = ["x..x..x...x..x..", "x...x..x..x...x.", "x.....x...x....."];
 var SONG_PARTS = [
-    { kick: 0.75, snare: 0, hat: 0.6, bass: 0.7, tune: 0.4, pad: 0.8 },
-    { kick: 1, snare: 1, hat: 1, bass: 1, tune: 0.8, pad: 0.5 },
-    { kick: 0, snare: 0.2, hat: 0.5, bass: 0.5, tune: 1, pad: 1 },
-    { kick: 1, snare: 1, hat: 1, bass: 1, tune: 1, pad: 0.7 }
+    { kick: 0.85, snare: 0.4, hat: 0.8, bass: 0.9, tune: 0.7, pad: 0.8 },
+    { kick: 1, snare: 1, hat: 1, bass: 1, tune: 0.9, pad: 0.6 },
+    { kick: 0.3, snare: 0.5, hat: 0.8, bass: 0.8, tune: 1, pad: 1 },
+    { kick: 1, snare: 1, hat: 1, bass: 1, tune: 1, pad: 0.8 }
 ];
 
 function pickOf(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -247,10 +307,11 @@ function imagine(now) {
     pad = piece.pad * (0.5 + 0.5 * Math.sin(beats * 0.39 + song.lean));
     function most(v) { return Math.min(1, v); }
     return {
-        ok: true, silent: false, level: most(0.22 + 0.42 * kick + 0.16 * snare + 0.16 * bass + 0.14 * pad),
-        bands: [most(0.95 * kick + 0.15 * bass), most(0.6 * kick + 0.5 * bass), most(0.75 * bass + 0.25 * pad),
-                most(0.45 * snare + 0.35 * pad + 0.2 * bass), most(0.55 * tune + 0.35 * pad), most(0.6 * tune + 0.4 * snare),
-                most(0.3 * snare + 0.5 * hat + 0.15 * tune), most(0.65 * hat)],
+        // As strong in every band as the radio is: recorded music averages 0.3 to 0.7.
+        ok: true, silent: false, level: most(0.28 + 0.45 * kick + 0.2 * snare + 0.2 * bass + 0.12 * pad + 0.1 * tune),
+        bands: [most(kick + 0.25 * bass), most(0.1 + 0.7 * kick + 0.6 * bass), most(0.15 + 0.2 * kick + 0.8 * bass + 0.3 * pad),
+                most(0.2 + 0.7 * snare + 0.4 * pad + 0.3 * bass), most(0.2 + 0.8 * tune + 0.4 * pad), most(0.2 + 0.8 * tune + 0.5 * snare),
+                most(0.2 + 0.6 * snare + 0.7 * hat + 0.3 * tune), most(0.15 + 0.9 * hat + 0.3 * snare)],
         music: { locked: true, periodMs: song.period, beatAt: song.at + Math.floor(beats) * song.period, beatIndex: Math.floor(beats), downbeatIndex: 0 }
     };
 }
@@ -302,10 +363,15 @@ function color(t, base) {
     return [channel(0, 10 - f, 1, 37 + f), channel(2, 32 + f, 3, 16 - f), channel(4, 87 - f, 5, 25 + f)];
 }
 
-// picked is the dashboard's option: a mode or 0 for all, plus SMOOTH for 60 fps.
+// picked is the dashboard's option: a mode or 0 for all, plus SMOOTH for 60 fps,
+// plus SHAPE times the number of the only waveform style to draw, plus LIGHTS
+// times the lights to keep on.
 function begin(now, picked) {
+    lights = Math.floor(picked / LIGHTS) % 4;
+    shape = Math.floor(picked % LIGHTS / SHAPE) % 7;
+    picked %= SHAPE;
     state.smooth = picked >= SMOOTH;
-    only = MODES.indexOf(picked % SMOOTH) >= 0 ? picked % SMOOTH : 0;
+    only = MODES[picked % SMOOTH] ? picked % SMOOTH : 0;
     part = state.smooth ? 0.5 : 1;
     stepMs = 1000 / 60;
     lastStep = 0;
@@ -439,24 +505,28 @@ function step(now) {
     // Each step goes its part of the way. The trails dim once for each of the
     // original's frames, whole: half a step of dimming would round away in 8 bits.
     unfaded += part;
-    frame.fade = [damp * motion.damping * part, unfaded > 0.999 ? 253 : 0,
-                  part === 1 ? CENTER_DWINDLE[state.mode] : Math.pow(CENTER_DWINDLE[state.mode], part), 640 / TEX_W];
+    // The sideways splitter's go a little faster.
+    want = MODES[state.mode].dwindle;
+    frame.fade = [damp * motion.damping * part, unfaded > 0.999 ? (state.mode === 12 ? 247 : 253) : 0,
+                  part === 1 ? want : Math.pow(want, part), 640 / TEX_W];
     if (unfaded > 0.999) unfaded = Math.min(1, unfaded - 1);
     if (blank > 0) { blank--; frame.fade[1] = -1; }
+    if (state.mode === 11) frame.vortex[0] = [Math.cos(motion.turn2), Math.sin(motion.turn2), 0, 0];
     for (i = 0; i < motion.points.length; i++) {
         var p = motion.points[i];
         frame.vortex[i] = [p.x, p.y, p.dx, p.dy];
         frame.vortexSpin[i] = p.spin;
     }
 
-    loud = glow * (0.55 + 0.45 * pulse);
+    loud = glow * (0.55 + 0.45 * pulse) * (MODES[state.mode].dim || 1);
     frame.tint = color(colorAt, loud);
     frame.spin = Math.sin(tick * 0.01);
 
     if (effects.solar) {
-        density = SOLAR_DENSITY[state.mode];
+        // Where the original has none, as many as in most modes.
+        density = MODES[state.mode].sparks || 60;
         density = (3 + density * 1.6 + density * 0.43 * (Math.sin(tick * 0.05) + Math.sin(tick * 0.038 + 1))) * 0.05;
-        frame.solar = [Math.floor(density * part + Math.random()), Math.random(), Math.random(), Math.random()];
+        frame.solar = [Math.floor(Math.min(SPARKS, density) * part + Math.random()), Math.random(), Math.random(), Math.random()];
     } else {
         frame.solar = [0, Math.random(), Math.random(), Math.random()];
     }

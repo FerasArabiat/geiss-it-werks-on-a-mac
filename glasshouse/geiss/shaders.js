@@ -12,8 +12,8 @@
 
 // Everything that is not a full-screen pass is drawn by a strip of the mesh.
 var WAVE_SEGMENTS = 240;
-var SPRITES = 16;        // SOLAR sparks, then SHADE's four
-var SOLAR_MAX = 12;
+var SPRITES = 20;        // SOLAR sparks, then SHADE's four
+var SOLAR_MAX = 16;
 var CHASER_SEGMENTS = 19;
 
 var PRECISION = [
@@ -32,9 +32,9 @@ var WARP = PRECISION + [
     "uniform highp vec2 res;",       // the trail texture, in pixels
     "uniform highp vec2 center;",    // gXC/gYC
     "uniform highp vec2 rot;",       // cos, sin of the turn per frame
-    "uniform highp vec4 motion;",    // f1, f2, f3, mode
+    "uniform highp vec4 motion;",    // f1, f2, f3, mode: what each f is, the mode decides
     "uniform highp vec4 fade;",      // damping, weightsum, center dwindle, protective factor
-    "uniform highp vec4 v0;",        // smooth vortex: five points, position and push
+    "uniform highp vec4 v0;",        // the vortex modes: five points, position and push
     "uniform highp vec4 v1;",
     "uniform highp vec4 v2;",
     "uniform highp vec4 v3;",
@@ -42,22 +42,46 @@ var WARP = PRECISION + [
     "uniform highp vec4 spinA;",     // and which way each swirls: -1, 0 or 1
     "uniform highp float spinB;",
     "",
+    // How far out each mode looks for a pixel's color, 1 being where it is.
+    // Asked in halves, as this runs for every pixel.
     "float scaleAt(vec2 off, vec2 px) {",
     "    float mode = motion.w;",
     "    float r = length(off) * 640.0 / res.x;",
-    "    if (mode < 4.5) return 0.9 + r * 0.00035;",                       // 4 sphere
-    "    if (mode < 5.5) {",                                               // 5 SUPER-perspective
-    "        float rr = r / 200.0;",
-    "        rr = motion.z > 0.5 ? rr * 1.7 : sqrt(rr);",
-    "        return (motion.y - motion.x * rr - 1.0) * fade.w + 1.0;",
-    "    }",
-    "    if (mode < 8.5) return 0.85 + 0.1 * sin(sqrt(r) * motion.x);",    // 8 ripples
-    "    if (mode < 9.5) {",                                               // 9 crazy-ass feedback
-    "        float other = mod(floor(px.x) + floor(px.y), 2.0);",
+    "    vec2 n = off * 2.0 / res.x;",
+    "    if (mode < 9.5) {",
+    "        if (mode < 2.5) return motion.x;",                              // 1 zoom and spin, 2 the fast one
+    "        if (mode < 3.5) return 0.95 - off.y * 0.24 / res.y;",           // 3 terra-landing
+    "        if (mode < 4.5) return 0.9 + r * 0.00035;",                     // 4 sphere
+    "        if (mode < 5.5) {",                                             // 5 SUPER-perspective
+    "            float rr = r / 200.0;",
+    "            rr = motion.z > 0.5 ? rr * 1.7 : sqrt(rr);",
+    "            return (motion.y - motion.x * rr - 1.0) * fade.w + 1.0;",
+    "        }",
+    "        if (mode < 7.5) {",                                             // 7 fuzzy: a grain that stays with the screen
+    "            float grain = fract(sin(dot(floor(px), vec2(12.9898, 78.233))) * 43758.5453) * 0.0495;",
+    "            return (motion.x - r * motion.y - 1.0) * fade.w + 1.0 + grain;",
+    "        }",
+    "        if (mode < 8.5) return 0.85 + 0.1 * sin(sqrt(r) * motion.x);",  // 8 ripples
+    "        float other = mod(floor(px.x) + floor(px.y), 2.0);",            // 9 crazy-ass feedback
     "        float s = other > 0.5 ? motion.z : motion.x - r * motion.y;",
     "        return (s - 1.0) * fade.w + 1.0;",
     "    }",
-    "    return (0.04 - r * sqrt(r) * 0.000035) * motion.x + 1.0;",        // 13 black hole
+    "    if (mode < 18.5) {",
+    "        if (mode < 13.5) return (0.04 - r * sqrt(r) * 0.000035) * motion.x + 1.0;",   // 13 black hole
+    "        if (mode < 14.5) return 0.9 + 0.2 * cos(off.y * 12.0 / res.y);",              // 14 split-world warp
+    "        if (mode < 15.5) return motion.y + motion.z * sin(atan(off.y, off.x) * motion.x);",   // 15 petals
+    "        if (mode < 16.5) return max(1.05 - r * r * 0.0000225, -1.5);",                // 16 crystal ball
+    "        return 0.97 - 0.4 * (mode < 17.5 ? n.y * n.y : n.x * n.x);",                  // 17, 18 tunnels
+    "    }",
+    "    if (mode < 21.5) {",
+    "        if (mode < 19.5) return 1.04 - 0.25 * length(n);",                            // 19 vortex
+    "        if (mode < 20.5) return 1.15 - sqrt(max(0.0, n.y + 1.4)) * 0.2;",             // 20 terra II
+    "        return 0.95 - (floor(abs(n.x) * 10.0) + floor(abs(n.y) * 10.0)) * 0.03;",     // 21 diced cube
+    "    }",
+    "    if (mode < 22.5) return 0.95 - floor(length(n) * 10.0) * 0.04;",                  // 22 phonic rings
+    "    if (mode < 23.5) return 0.95 - mod(floor(length(n) * 20.0), 4.0) * 0.12;",        // 23 the badass ones
+    "    if (mode < 24.5) return 0.96;",                                                   // 24 fast swirl
+    "    return 3.0 / (3.0 + length(n));",                                                 // 25 1/r zoom
     "}",
     "",
     "void pull(vec4 v, float spin, vec2 px, inout vec2 t, inout float f) {",
@@ -69,8 +93,9 @@ var WARP = PRECISION + [
     "}",
     "",
     "vec2 sourceAt(vec2 px) {",
-    "    vec2 off = px - center;",
-    "    if (motion.w > 25.5) {",                                          // 26 smooth vortex
+    "    vec2 off = px - center, turn = rot;",
+    "    float mode = motion.w, scale;",
+    "    if (mode > 25.5 || (mode > 5.5 && mode < 6.5)) {",                 // 6 vortex thingy, 26 the smooth one
     "        vec2 t = vec2(0.0);",
     "        float f = 0.0;",
     "        pull(v0, spinA.x, px, t, f);",
@@ -81,8 +106,17 @@ var WARP = PRECISION + [
     "        vec2 push = f > 0.000001 ? t * 1.9 / f * motion.x : vec2(0.0);",
     "        return px + (push + vec2(-0.1, 0.6)) * res.x / 640.0;",
     "    }",
-    "    vec2 turned = vec2(off.x * rot.x - off.y * rot.y, off.x * rot.y + off.y * rot.x);",
-    "    return turned * scaleAt(off, px) + center;",
+    "    if (mode > 9.5 && mode < 12.5) {",
+    "        if (mode < 10.5) return vec2(off.x * (1.03 + 0.03 * px.y / res.y) + center.x, px.y * 1.04);",   // 10 stretch
+    "        if (mode > 11.5) {",                                          // 12 sideways splitter
+    "            float x = off.x * 640.0 / res.x;",
+    "            x = abs(x) > 0.5 ? sign(x) * (sqrt(abs(x)) - 0.9) : 0.0;",
+    "            return vec2(center.x + x * res.x / 640.0, px.y);",
+    "        }",
+    "        scale = motion.x;",                                           // 11 double twist: v0 has the other turn
+    "        if (mod(floor(px.x) + floor(px.y), 2.0) > 0.5) { turn = v0.xy; scale = motion.y; }",
+    "    } else scale = scaleAt(off, px);",
+    "    return vec2(off.x * turn.x - off.y * turn.y, off.x * turn.y + off.y * turn.x) * scale + center;",
     "}",
     "",
     "vec3 texel(vec2 at) {",
@@ -105,9 +139,10 @@ var WARP = PRECISION + [
     "    vec3 sum = w.x * texel(base) + w.y * texel(base + vec2(1.0, 0.0))",
     "             + w.z * texel(base + vec2(0.0, 1.0)) + w.w * texel(base + vec2(1.0, 1.0));",
     "    vec3 c = floor(sum / 256.0) / 255.0;",
-    // Diminish_Center: a small "+" where the picture stands still.
+    // Diminish_Center: a small "+" where the picture stands still, in the
+    // sideways splitter a line from top to bottom.
     "    vec2 d = abs(px - center) * 640.0 / res.x;",
-    "    if ((d.x < 0.5 && d.y < 1.5) || (d.x < 1.5 && d.y < 0.5)) c *= fade.z;",
+    "    if (d.x < 1.5 && (d.y < 0.5 || (d.x < 0.5 && d.y < 1.5) || (motion.w > 11.5 && motion.w < 12.5))) c *= fade.z;",
     "    return c;",
     "}",
     ""
@@ -157,7 +192,8 @@ var waveVertex = [
     "    if (style < 1.5) return vec2(t * res.x, center.y + sound(t, 0.0) * tall);",
     "    if (style < 2.5) return vec2(t * res.x, center.y + sound(t, channel) * tall * 0.7 + (channel - 0.5) * 0.24 * res.y);",
     "    if (style < 3.5) return vec2(center.x + sound(t, 0.0) * tall, t * res.y);",
-    "    if (style < 4.5) return vec2(t * res.y + sound(t, channel) * tall * 0.9 + channel * (res.x - res.y), t * res.y);",
+    // The diagonals follow the center half as far as the rest do, so as not to stay in one place.
+    "    if (style < 4.5) return vec2(t * res.y + sound(t, channel) * tall * 0.9 + channel * (res.x - res.y) + center.x * 0.5 - res.x * 0.25, t * res.y);",
     "    if (style < 5.5) {",
     "        highp float radius = max(0.0, 60.0 * res.x / 640.0 + sound(t, 0.0) * tall * 0.7);",
     "        return center + vec2(cos(t * 6.2831853), sin(t * 6.2831853)) * radius;",
@@ -216,23 +252,25 @@ var spriteVertex = [
     "        highp float r = sqrt(chance(id * 3.0 + 2.0));",
     "        p = vec2(cos(angle), sin(angle)) * r * 35.0;",
     "        light = (0.5 + 0.5 * chance(id * 3.0 + 3.0)) * (1.0 - r);",
-    "        size = id < solar.x ? 1.75 : 0.0;",
+    "        size = id < solar.x ? 2.4 : 0.0;",
     "    } else {",
     "        p = shade.xy + (vec2(chance(id * 3.0 + 1.0), chance(id * 3.0 + 2.0)) - 0.5) * 6.0;",
     "        light = shade.z;",
-    "        size = shade.z > 0.0 ? 1.3 : 0.0;",
+    "        size = shade.z > 0.0 ? 2.6 : 0.0;",
     "    }",
     "    gl_Position = qt_Matrix * vec4(center + (p + corner * size) * res.x / 640.0, 0.0, 1.0);",
     "}"
 ].join("\n");
 
-// Added to what is there: no alpha, so Qt's blending takes nothing away.
+// Partly drawn over what is there, so that where many land on one spot it comes to
+// a bright version of the scene's color. The original's added up to a white glare.
 var spriteFragment = PRECISION + [
     "uniform highp vec4 tint;",
     "varying highp vec2 corner;",
     "varying highp float light;",
     "void main() {",
-    "    gl_FragColor = vec4(tint.rgb * light * (1.0 - smoothstep(0.6, 1.0, length(corner))), 0.0);",
+    "    float cover = light * (1.0 - smoothstep(0.6, 1.0, length(corner)));",
+    "    gl_FragColor = vec4(tint.rgb, 0.6) * cover;",
     "}"
 ].join("\n");
 
@@ -263,10 +301,10 @@ var chaserVertex = [
     "}"
 ].join("\n");
 
-// Halfway to white, as the original's overlapping stamps came to.
+// Halfway to a soft white: the original's went to full white, too bright on a TV.
 var chaserFragment = PRECISION + [
     "void main() {",
-    "    gl_FragColor = vec4(0.5);",
+    "    gl_FragColor = vec4(0.3, 0.3, 0.3, 0.5);",
     "}"
 ].join("\n");
 

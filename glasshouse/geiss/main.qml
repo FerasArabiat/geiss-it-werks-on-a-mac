@@ -32,14 +32,14 @@ WebOSWindow {
     color: "black"
 
     // Filled in by Glasshouse: dim or bright, the option picked in the dashboard
-    // (a mode or 0 for all of them, and 100 more for 60 frames a second), and
-    // where to read the sound.
+    // (a mode or 0 for all of them, 100 more for 60 frames a second, and 1000
+    // times the only shape of line to draw), and where to read the sound.
     property int level: __TVWEB_LEVEL__
     property int picked: __TVWEB_CHOICE__
     property string levelsUrl: "__TVWEB_AUDIO__"
 
     // 60 fps, or half of that where the TV proves unable to keep it even.
-    property bool smooth: picked >= 100
+    property bool smooth: picked % 1000 >= 100
     property bool halved: false
     property bool running: false
     property bool polling: false
