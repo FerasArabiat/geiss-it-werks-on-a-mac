@@ -72,6 +72,12 @@ still named GeissMac.
 Modes switch automatically every ~18 seconds, on a beat when music is
 playing. The name of the playing track comes from macOS's Now Playing.
 
+## On an LG TV
+
+[`glasshouse/`](glasshouse/) is a smaller version of Geiss, with six of the
+modes, as a screen saver for rooted LG TVs that run
+[Glasshouse](https://github.com/rorygallagher2024/glasshouse).
+
 ## Releasing
 
 `scripts/build-app.sh --notarize` builds the app, signs it with your

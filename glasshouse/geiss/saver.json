@@ -1,0 +1,31 @@
+{
+  "manifest": 1,
+  "version": "0.3.2",
+  "name": "Geiss",
+  "description": "Ryan Geiss's classic music visualizer: glowing trails that zoom, spin and change on the beat of what the TV plays, or of made-up music when it is silent.",
+  "author": "Feras Arabiat, after Ryan M. Geiss",
+  "license": "BSD-3-Clause",
+  "homepage": "https://github.com/FerasArabiat/geiss-it-werks-on-a-mac",
+  "uses": ["level", "choice", "audio"],
+  "requires": { "webos": 5 },
+  "choices": {
+    "label": "Mode",
+    "default": "all",
+    "options": [
+      { "id": "all", "name": "All, changing on the beat", "value": "0", "group": "30 fps, as the original" },
+      { "id": "super", "name": "SUPER-perspective", "value": "5", "group": "30 fps, as the original" },
+      { "id": "ripples", "name": "Ripples", "value": "8", "group": "30 fps, as the original" },
+      { "id": "crazy", "name": "Crazy feedback", "value": "9", "group": "30 fps, as the original" },
+      { "id": "sphere", "name": "Sphere", "value": "4", "group": "30 fps, as the original" },
+      { "id": "hole", "name": "Black hole", "value": "13", "group": "30 fps, as the original" },
+      { "id": "vortex", "name": "Smooth vortex", "value": "26", "group": "30 fps, as the original" },
+      { "id": "all-60", "name": "All, changing on the beat, 60 fps", "value": "100", "group": "60 fps, smoother, more work for the TV" },
+      { "id": "super-60", "name": "SUPER-perspective, 60 fps", "value": "105", "group": "60 fps, smoother, more work for the TV" },
+      { "id": "ripples-60", "name": "Ripples, 60 fps", "value": "108", "group": "60 fps, smoother, more work for the TV" },
+      { "id": "crazy-60", "name": "Crazy feedback, 60 fps", "value": "109", "group": "60 fps, smoother, more work for the TV" },
+      { "id": "sphere-60", "name": "Sphere, 60 fps", "value": "104", "group": "60 fps, smoother, more work for the TV" },
+      { "id": "hole-60", "name": "Black hole, 60 fps", "value": "113", "group": "60 fps, smoother, more work for the TV" },
+      { "id": "vortex-60", "name": "Smooth vortex, 60 fps", "value": "126", "group": "60 fps, smoother, more work for the TV" }
+    ]
+  }
+}
