@@ -13,6 +13,7 @@ follows music it makes up itself. It has run on an OLED65CX (webOS 5.6.2), takin
   - `preview.html` and `preview.js`: the picture beside its settings in the
     dashboard, and in the mixer. The TV does not run them.
 - `mixer/` is a page for mixing several modes and shapes of line, below.
+- `catalog.py` makes the folder for Glasshouse's community catalog.
 - `preview/index.html` runs the same `.js` files in a desktop browser with
   made-up music. Open it from disk. It shows the look, not the TV's speed.
 
@@ -91,7 +92,7 @@ own dashboard. All it can do to the TV is set a mix.
 scp -r glasshouse/geiss root@<tv-ip>:/var/lib/tvweb/screensavers/
 ```
 
-Then pick **Geiss** on the dashboard's **Screensaver** tab. After changing a
+Then pick **Geiss it werks on Glasshouse** on the dashboard's **Screensaver** tab. After changing a
 file, copy the folder again and pick it again. Pick another option under **Look** only
 with no screen saver showing, or Glasshouse opens it as **Start screen saver** does,
 below. Settings can be changed at any time.
