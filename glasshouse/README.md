@@ -88,14 +88,22 @@ own dashboard. All it can do to the TV is set a mix.
 
 ## On the TV
 
+Geiss is in Glasshouse's community catalog, for webOS 5 and later:
+
+1. In the dashboard, open the **Screensaver** tab and its **Community** sub-tab.
+2. Press **Install** on **Geiss it werks on Glasshouse**. New versions show there too,
+   as updates.
+3. Pick it on the **Screen savers** sub-tab.
+
+To put this folder on the TV instead, such as after changing a file, copy it and pick
+Geiss again:
+
 ```sh
 scp -r glasshouse/geiss root@<tv-ip>:/var/lib/tvweb/screensavers/
 ```
 
-Then pick **Geiss it werks on Glasshouse** on the dashboard's **Screensaver** tab. After changing a
-file, copy the folder again and pick it again. Pick another option under **Look** only
-with no screen saver showing, or Glasshouse opens it as **Start screen saver** does,
-below. Settings can be changed at any time.
+Pick another option under **Look** only with no screen saver showing, or Glasshouse
+opens it as **Start screen saver** does, below. Settings can be changed at any time.
 
 To have it with music, play a radio station in Glasshouse with **Screen saver
 during radio** on, and leave the remote alone until the TV starts it. On the CX,

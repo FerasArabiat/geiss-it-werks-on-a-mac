@@ -77,6 +77,7 @@ playing. The name of the playing track comes from macOS's Now Playing.
 [`glasshouse/`](glasshouse/) is a version of Geiss, with every mode and
 effect, as a screen saver for rooted LG TVs that run
 [Glasshouse](https://github.com/rorygallagher2024/glasshouse).
+Install it from Glasshouse's **Screensaver** tab, under **Community**.
 
 ## Releasing
 
