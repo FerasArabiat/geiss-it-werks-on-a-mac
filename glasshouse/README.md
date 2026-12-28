@@ -3,7 +3,7 @@
 Geiss as a screen saver for [Glasshouse](https://github.com/rorygallagher2024/glasshouse)
 on rooted LG TVs. It follows whatever the TV is playing, and in silence it
 follows music it makes up itself. It has run on an OLED65CX (webOS 5.6.2), taking
-25 to 30% of one core at 60 fps and a little less at 30.
+about 17% of one core at 30 fps, the default, and 24 to 28% at 60.
 
 - `geiss/` is the screen saver, the folder that goes on the TV.
   - `shaders.js`: the drawing, ported from the Mac app's `Shaders.metal`.
