@@ -444,8 +444,8 @@ function atomColor(t, strength) {
  * turning fast to the left, and all of it between orange and blue.
  *
  * The settings in saver.json that were changed from what the option starts at follow
- * it, as in "0&mode=8&sparks=1", and so do those of a mix that have no place in it. Of
- * two for the same setting the last counts.
+ * it, as in "0&modes=5,8&sparks=1", and so do those of a mix that have no place in it.
+ * An empty list is all of them. Of two for the same setting the last counts.
  */
 function read(picked) {
     var pairs = String(picked).split("&"), lists = pairs.shift().split("-");
@@ -457,9 +457,9 @@ function read(picked) {
     function either(key, most, own) { return /^\d+$/.test(set[key]) && +set[key] <= most ? +set[key] : own; }
 
     state.smooth = !!either("smooth", 1, number % SHAPE >= SMOOTH ? 1 : 0);
-    if (either("mode", 26, -1) >= 0) modes = [+set.mode]; else modes.push(number % SMOOTH);
+    if (set.modes !== undefined) modes = set.modes.split(",").map(Number); else modes.push(number % SMOOTH);
     only = modes.filter(function (m) { return MODES[m]; });
-    if (either("wave", 6, -1) >= 0) styles = [+set.wave]; else styles.push(Math.floor(number % LIGHTS / SHAPE));
+    if (set.waves !== undefined) styles = set.waves.split(",").map(Number); else styles.push(Math.floor(number % LIGHTS / SHAPE));
     shapes = styles.filter(function (s) { return s >= 1 && s <= 6; });
     lights = Math.floor(number / LIGHTS) % 8;
     ["sparks", "glow", "grid"].forEach(function (key, i) {

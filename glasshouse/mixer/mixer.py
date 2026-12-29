@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 The Geiss mixer: a page for mixing modes, shapes of line, lights and speed. Since
-Glasshouse 0.197 its dashboard has settings for most of that, but only here can
-several modes and shapes be ticked.
+Glasshouse 0.199 its dashboard has settings for all of that. An older one has none
+for the modes and shapes, and one before 0.197 none at all.
 
     python3 mixer.py --tv 192.168.1.20 --key ~/.ssh/id_rsa
 
@@ -79,10 +79,10 @@ def read_value(value):
     def either(key, most, own):
         given = changed.get(key, "")
         return int(given) if re.match(r"^[0-9]{1,2}\Z", given) and int(given) <= most else own
-    if either("mode", 26, None) is not None:
-        modes = [int(changed["mode"])]
-    if either("wave", 6, None) is not None:
-        styles = [int(changed["wave"])]
+    if "modes" in changed:
+        modes = [int(n) for n in changed["modes"].split(",") if n.isdigit()]
+    if "waves" in changed:
+        styles = [int(n) for n in changed["waves"].split(",") if n.isdigit()]
     colors = [c for c in parts[3].split(".") if COLOR.match(c)]
     many = either("colors", 4, len(colors))
     if changed:
@@ -142,11 +142,11 @@ def write_value(mix):
 
 
 def start_values(mix):
-    """What the dashboard shows Geiss's settings at for this mix. Of several modes or lines it can show only that they change."""
+    """What the dashboard shows Geiss's settings at for this mix."""
     start = {key: True for key in ("smooth", "sparks", "glow", "grid", "rgb") if mix[key]}
-    for key, chosen in (("mode", mix["modes"]), ("wave", mix["lines"])):
-        if len(chosen) == 1:
-            start[key] = str(chosen[0])
+    for key, chosen in (("modes", mix["modes"]), ("waves", mix["lines"])):
+        if chosen:
+            start[key] = [str(n) for n in chosen]
     for key, name in (("rings", "size"), ("spin", "spin"), ("zoom", "zoom"), ("spread", "spread"), ("petals", "petals"),
                       ("colorspeed", "pace")):
         if mix[name]:

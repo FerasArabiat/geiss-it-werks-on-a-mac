@@ -54,21 +54,23 @@ remote closes a screen saver.
 
 ## Settings
 
-From Glasshouse 0.197, Geiss has settings on the dashboard's **Screensaver** tab, with a
-live preview: the mode, the shape of the line, 60 fps, which of the sparks, the glow and
-the grid are always on, up to four colors, how fast they change, **RGB flairs**, and what
-a few of the modes have a choice of: the zoom of mode 1, the rings and spin of 8, the
-spread of 9 and the petals of 15. A change shows on the TV within about a second while
-Geiss is on it, and does not close it.
+Geiss has settings on the dashboard's **Screensaver** tab, with a live preview: the modes
+it goes through and the shapes of line, any number of each and all where none is ticked,
+60 fps, which of the sparks, the glow and the grid are always on, up to four colors, how
+fast they change, **RGB flairs**, and what a few of the modes have a choice of: the zoom
+of mode 1, the rings and spin of 8, the spread of 9 and the petals of 15. A change shows
+on the TV within about a second while Geiss is on it, and does not close it.
 
 They start at what the option picked under **Look** has, and the changes are kept for each
-option until **Undo all changes**. With an older Glasshouse there is only that list, with
-an option for each mode, each shape of line and the lights.
+option until **Undo all changes**. That list has an option for each mode, each shape of
+line and the lights too. A Glasshouse before 0.199 has modes and shapes only there, and
+one before 0.197 has no settings at all.
 
 ## Mixing
 
-A setting takes one mode and one shape of line. The mixer page takes any number of both,
-along with the rest. Tell it once where the TV is and which SSH key logs in to it as root:
+The mixer page sets the same things from a computer or a phone, all on one page. With a
+Glasshouse before 0.199 it is the only way to several modes or shapes of line. Tell it
+once where the TV is and which SSH key logs in to it as root:
 
 ```sh
 python3 glasshouse/mixer/mixer.py --tv <tv-ip> --key ~/.ssh/<key>
@@ -88,7 +90,8 @@ own dashboard. All it can do to the TV is set a mix.
 
 ## On the TV
 
-Geiss is in Glasshouse's community catalog, for webOS 5 and later:
+Geiss is in Glasshouse's community catalog. It needs webOS 4 or later and Glasshouse
+0.199 or later:
 
 1. In the dashboard, open the **Screensaver** tab and its **Community** sub-tab.
 2. Press **Install** on **Geiss it werks on Glasshouse**. New versions show there too,
