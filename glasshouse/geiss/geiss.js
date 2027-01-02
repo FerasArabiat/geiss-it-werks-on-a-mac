@@ -103,11 +103,12 @@ var ownColors = false;           // the sparks, the glow, BAR and DOTS in red, g
 var lights = 0;                  // which of SOLAR (1), SHADE (2) and GRID (4) are always on
 /*
  * How much of one of the original's frames each step is: 1 at 30 fps, about a
- * half at 60. Taken from the time between steps, so that a TV which draws 50, or
- * cannot keep up, still moves at the same speed.
+ * half at 60. Taken from the time between steps, so that a TV which cannot keep up,
+ * or whose screen runs at 50 Hz and shows 50 or 25 a second, still moves at the
+ * same speed.
  */
 var part = 1;
-var stepMs = 1000 / 60;
+var stepMs = 1000 / FPS;
 var lastStep = 0;
 var unfaded = 0;                 // of a frame, since the trails last dimmed
 var blank = 1;                   // steps still to draw on black: a new texture can hold anything
@@ -482,7 +483,7 @@ function read(picked) {
 function begin(now, picked) {
     read(picked);
     part = state.smooth ? 0.5 : 1;
-    stepMs = 1000 / 60;
+    stepMs = part * 1000 / FPS;
     lastStep = 0;
     unfaded = 0;
     blank = 1;
@@ -515,7 +516,7 @@ function change(now, picked) {
     read(picked);
     if (state.smooth !== before.smooth) {
         part = state.smooth ? 0.5 : 1;
-        stepMs = 1000 / 60;
+        stepMs = part * 1000 / FPS;
         lastStep = 0;
         settle();
     }
@@ -598,14 +599,13 @@ function step(now) {
         state.madeUp = true;
         hear(imagine(now), now);
     }
-    if (state.smooth) {
-        if (lastStep) stepMs += (Math.max(8, Math.min(42, now - lastStep)) - stepMs) * 0.05;
-        lastStep = now;
-        part = stepMs * FPS / 1000;
-        // Exactly a half at 60, so that the trails dim on every other frame.
-        if (Math.abs(part - 0.5) < 0.03) part = 0.5;
-        else if (Math.abs(part - 1) < 0.03) part = 1;
-    }
+    if (lastStep) stepMs += (Math.max(8, Math.min(42, now - lastStep)) - stepMs) * 0.05;
+    lastStep = now;
+    part = stepMs * FPS / 1000;
+    // Exactly a half at 60, so that the trails dim on every other frame, and exactly
+    // the original's frames at 30.
+    if (Math.abs(part - 0.5) < 0.03) part = 0.5;
+    else if (Math.abs(part - 1) < 0.03) part = 1;
     quiet = state.silent;
     beat = quiet ? 0 : beatNow(now);
     if (beat) state.beats++;
@@ -650,12 +650,15 @@ function step(now) {
     frame.motion = [motion.f1, motion.f2, motion.f3, state.mode];
     // Each step goes its part of the way. The trails dim once for each of the
     // original's frames, whole: half a step of dimming would round away in 8 bits.
+    // At 25 a second every fifth step has two of them to make up for.
     unfaded += part;
+    i = Math.floor(unfaded + 0.001);
+    unfaded -= i;
     // The sideways splitter's go a little faster.
+    t = state.mode === 12 ? 247 : 253;
     want = MODES[state.mode].dwindle;
-    frame.fade = [damp * motion.damping * part, unfaded > 0.999 ? (state.mode === 12 ? 247 : 253) : 0,
+    frame.fade = [damp * motion.damping * part, i ? t * Math.pow(t / 256, i - 1) : 0,
                   part === 1 ? want : Math.pow(want, part), 640 / TEX_W];
-    if (unfaded > 0.999) unfaded = Math.min(1, unfaded - 1);
     if (blank > 0) { blank--; frame.fade[1] = -1; }
     if (state.mode === 11) frame.vortex[0] = [Math.cos(motion.turn2), Math.sin(motion.turn2), 0, 0];
     for (i = 0; i < motion.points.length; i++) {

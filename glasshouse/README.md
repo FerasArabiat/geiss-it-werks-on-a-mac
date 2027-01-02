@@ -3,7 +3,8 @@
 Geiss as a screen saver for [Glasshouse](https://github.com/rorygallagher2024/glasshouse)
 on rooted LG TVs. It follows whatever the TV is playing, and in silence it
 follows music it makes up itself. It has run on an OLED65CX (webOS 5.6.2), taking
-about 17% of one core at 30 fps, the default, and 24 to 28% at 60.
+about 17 to 22% of one core at 30 fps, the default, and 24 to 28% at 60. The more
+pictures its screen shows, the more it takes: it can run at 50 or 60 Hz.
 
 - `geiss/` is the screen saver, the folder that goes on the TV.
   - `shaders.js`: the drawing, ported from the Mac app's `Shaders.metal`.
@@ -28,9 +29,10 @@ each beat.
 **60 fps:** a setting, and options of their own in the list. It moves at the same speed
 in steps half the size, one for each picture the screen has shown. Twice as many
 lines go into the trails, so it looks denser and brighter. While the TV's own screen
-runs at 50 Hz, as it may after a 50 Hz video, it draws 50. If the TV cannot draw that
-fast, the trails go from 1280x720 to 960x540, and after that to a new picture on
-every second refresh, as an uneven pace looks worse than either.
+runs at 50 Hz, as it may after a 50 Hz video, it draws 50, at the same speed in longer
+steps; should the 30 fps setting then come down to 25, that keeps its speed too. If the
+TV cannot draw 50 or 60 fast enough, the trails go from 1280x720 to 960x540, and after
+that to a new picture on every second refresh, as an uneven pace looks worse than either.
 
 **In silence:** after three seconds without sound it makes up its own readings:
 songs with their own tempo, beat and bass, in parts of eight bars. The TV's sound
